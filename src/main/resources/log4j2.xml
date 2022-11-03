@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration>
+    <Appenders>
+        <Console name="LogToConsole" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level (%C{3}:%L) - %msg%n"/>
+        </Console>
+        <RollingFile fileName="logs/stockone.log" filePattern="logs/stockone-%d{yyyy-MM-dd:hh:mm}.log" name="LogToFile">
+            <DefaultRolloverStrategy max="3"/>
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level (%C{3}:%L) - %msg%n"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="50 MB"/>
+            </Policies>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <AsyncLogger additivity="false" level="info" name="com.dydabo.blackbox">
+            <AppenderRef ref="LogToConsole"/>
+            <AppenderRef ref="LogToFile"/>
+        </AsyncLogger>
+
+        <AsyncLogger additivity="false" level="info" name="com.lostsaloon.stockone">
+            <AppenderRef ref="LogToConsole"/>
+            <AppenderRef ref="LogToFile"/>
+        </AsyncLogger>
+        <AsyncRoot level="info">
+            <AppenderRef ref="LogToConsole"/>
+            <AppenderRef ref="LogToFile"/>
+        </AsyncRoot>
+    </Loggers>
+</Configuration>

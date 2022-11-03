@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="topPane" prefHeight="800.0" prefWidth="1800.0" xmlns="http://javafx.com/javafx/11.0.2"
+      fx:controller="com.lostsaloon.stockone.StockApplicationController">
+    <TabPane fx:id="tabPane" tabClosingPolicy="UNAVAILABLE">
+        <Tab closable="false" text="Dashboard">
+            <VBox>
+                <HBox>
+                    <ToolBar HBox.hgrow="ALWAYS">
+                        <Button fx:id="refreshDashboard" alignment="CENTER_RIGHT" text="Refresh"/>
+                    </ToolBar>
+                    <ToolBar HBox.hgrow="NEVER">
+                        <Button fx:id="updateStockList" text="Update Stock List"/>
+                    </ToolBar>
+                </HBox>
+                <Label fx:id="mainHeader" style="-fx-padding: 15" text=" "/>
+                <ScrollPane fitToHeight="true" fitToWidth="true">
+                    <GridPane fx:id="dashboardGrid" hgap="10" layoutY="50.0" vgap="10"/>
+                </ScrollPane>
+            </VBox>
+        </Tab>
+        <Tab closable="false" text="Status">
+            <VBox>
+                <ToolBar>
+                    <Button fx:id="refreshStatus" alignment="CENTER_RIGHT" text="Refresh"/>
+                </ToolBar>
+                <TableView fx:id="statusTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="stTickerName" text="Ticker"/>
+                        <TableColumn fx:id="stLastUpdated" text="Updated"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+    </TabPane>
+</VBox>
