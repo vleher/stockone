@@ -1,10 +1,12 @@
 package com.lostsaloon.stockone.fx.ui;
 
 import java.text.DecimalFormat;
+import com.lostsaloon.stockone.fx.data.TickerPredictionStatus;
+import javafx.scene.control.TableCell;
 
-public class DashboardDecimalCell extends javafx.scene.control.TableCell<com.lostsaloon.stockone.fx.data.TickerPredictionStatus, Double> {
+public class DashboardDecimalCell extends TableCell<TickerPredictionStatus, Double> {
 
-	private final DecimalFormat decimalFormat = new DecimalFormat("###0.00000");
+	private final DecimalFormat decimalFormat = new DecimalFormat("###0.000");
 
 	@Override
 	protected void updateItem(Double item, boolean empty) {

@@ -61,6 +61,7 @@
 .list-cell:empty,
 .table-row-cell:empty {
     -fx-background-color: transparent;
+	-fx-table-cell-background-color: transparent;
 }
 
 .list-cell,
@@ -68,4 +69,3 @@
     -fx-border-color: transparent;
     -fx-table-cell-border-color: transparent;
 }
-

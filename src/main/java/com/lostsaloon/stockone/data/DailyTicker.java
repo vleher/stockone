@@ -127,7 +127,7 @@ public class DailyTicker implements BlackBoxable {
 
 	@Override
 	public String toString() {
-		return "DailyTicker{" + "marketDate=" + marketDate + "(" + Instant.ofEpochMilli(marketDate).toString() + "), fetchTime=" + fetchTime + ", symbol='" + symbol
+		return "DailyTicker{" + "marketDate=" + marketDate + "(" + marketDate + "), fetchTime=" + fetchTime + ", symbol='" + symbol
 				+ '\'' + ", startPrice=" + startPrice + ", endPrice=" + endPrice + ", highPrice=" + highPrice + ", lowPrice=" + lowPrice + ", volume=" + volume
 				+ ", exDividend=" + exDividend + '}';
 	}

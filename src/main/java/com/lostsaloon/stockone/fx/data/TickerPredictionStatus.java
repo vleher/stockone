@@ -1,8 +1,20 @@
 package com.lostsaloon.stockone.fx.data;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.OptionalDouble;
+import java.util.StringJoiner;
+
+import com.lostsaloon.stockone.predicted.PredictionName;
+
 import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.LongProperty;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -10,12 +22,11 @@ import javafx.beans.property.StringProperty;
 public class TickerPredictionStatus {
 
 	private final StringProperty ticker = new SimpleStringProperty();
-	private final DoubleProperty predictedOneEndPriceChange = new SimpleDoubleProperty();
-	private final DoubleProperty predictedTwoEndPriceChange = new SimpleDoubleProperty();
 	private final DoubleProperty actualEndPriceChange = new SimpleDoubleProperty();
-    private final DoubleProperty prevEndPrice = new SimpleDoubleProperty();
+	private final DoubleProperty prevEndPrice = new SimpleDoubleProperty();
 	private final DoubleProperty currEndPrice = new SimpleDoubleProperty();
 	private final DoubleProperty fHighChange = new SimpleDoubleProperty();
+	private final LongProperty highDay = new SimpleLongProperty();
 	private final DoubleProperty fLowChange = new SimpleDoubleProperty();
 	private final StringProperty tickerType = new SimpleStringProperty();
 	private final StringProperty mic = new SimpleStringProperty();
@@ -24,17 +35,18 @@ public class TickerPredictionStatus {
 	private final DoubleProperty bandwidth = new SimpleDoubleProperty();
 	private final DoubleProperty prevBandwidth = new SimpleDoubleProperty();
 	private final StringProperty lastUpdated = new SimpleStringProperty();
+	private final Map<PredictionName, DoubleProperty> predicted = new HashMap<>();
 
-	public TickerPredictionStatus(String ticker, Long marketDate) {
+	public TickerPredictionStatus(final String ticker, final Long marketDate) {
 		this.ticker.set(ticker);
 		this.marketDate.set(marketDate);
 	}
 
-    public String getTicker() {
+	public String getTicker() {
 		return ticker.get();
 	}
 
-    public void setTicker(String ticker) {
+	public void setTicker(final String ticker) {
 		this.ticker.set(ticker);
 	}
 
@@ -46,43 +58,32 @@ public class TickerPredictionStatus {
 		return marketDate.get();
 	}
 
-	public void setMarketDate(long marketDate) {
+	public void setMarketDate(final long marketDate) {
 		this.marketDate.set(marketDate);
 	}
 
 	public LongProperty marketDateProperty() {
-	    return marketDate;
+		return marketDate;
 	}
 
-	public double getPredictedOneEndPriceChange() {
-	    return predictedOneEndPriceChange.get();
+	public Double getPredictedEndPriceChange(final PredictionName key) {
+		return predicted.getOrDefault(key, new SimpleDoubleProperty(0.0)).doubleValue();
 	}
 
-	public void setPredictedOneEndPriceChange(double predictedOneEndPriceChange) {
-	    this.predictedOneEndPriceChange.set(predictedOneEndPriceChange);
+	public void setPredictedEndPriceChange(final PredictionName key, final double predictedEndPriceChange) {
+		final DoubleProperty prop = new SimpleDoubleProperty(predictedEndPriceChange);
+		this.predicted.put(key, prop);
 	}
 
-	public double getPredictedTwoEndPriceChange() {
-		return predictedTwoEndPriceChange.get();
-	}
-
-	public void setPredictedTwoEndPriceChange(double predictedTwoEndPriceChange) {
-		this.predictedTwoEndPriceChange.set(predictedTwoEndPriceChange);
-	}
-
-	public DoubleProperty predictedOneEndPriceChangeProperty() {
-		return predictedOneEndPriceChange;
-	}
-
-	public DoubleProperty predictedTwoEndPriceChangeProperty() {
-		return predictedTwoEndPriceChange;
+	public DoubleProperty getPredictedEndPriceChangeProperty(final PredictionName key) {
+		return predicted.getOrDefault(key, new SimpleDoubleProperty(0.0));
 	}
 
 	public double getActualEndPriceChange() {
 		return actualEndPriceChange.get();
 	}
 
-	public void setActualEndPriceChange(double actualEndPriceChange) {
+	public void setActualEndPriceChange(final double actualEndPriceChange) {
 		this.actualEndPriceChange.set(actualEndPriceChange);
 	}
 
@@ -94,7 +95,7 @@ public class TickerPredictionStatus {
 		return prevEndPrice.get();
 	}
 
-	public void setPrevEndPrice(double prevEndPrice) {
+	public void setPrevEndPrice(final double prevEndPrice) {
 		this.prevEndPrice.set(prevEndPrice);
 	}
 
@@ -106,7 +107,7 @@ public class TickerPredictionStatus {
 		return currEndPrice.get();
 	}
 
-	public void setCurrEndPrice(double currEndPrice) {
+	public void setCurrEndPrice(final double currEndPrice) {
 		this.currEndPrice.set(currEndPrice);
 	}
 
@@ -118,7 +119,7 @@ public class TickerPredictionStatus {
 		return fHighChange.get();
 	}
 
-	public void setfHighChange(double fHighChange) {
+	public void setfHighChange(final double fHighChange) {
 		this.fHighChange.set(fHighChange);
 	}
 
@@ -126,11 +127,27 @@ public class TickerPredictionStatus {
 		return fHighChange;
 	}
 
+	public long getHighDay() {
+		return highDay.get();
+	}
+
+	public void setHighDay(final long days) {
+		this.highDay.set(days);
+	}
+
+	public StringProperty getHighDayPropertyAsDate() {
+		final Instant day = Instant.ofEpochMilli(getHighDay());
+		final DateTimeFormatter dtFormatter = DateTimeFormatter.ofPattern("MM/dd")
+				.withZone(ZoneId.of("America/Chicago"));
+
+		return new SimpleStringProperty(dtFormatter.format(day));
+	}
+
 	public double getfLowChange() {
 		return fLowChange.get();
 	}
 
-	public void setfLowChange(double fLowChange) {
+	public void setfLowChange(final double fLowChange) {
 		this.fLowChange.set(fLowChange);
 	}
 
@@ -142,7 +159,7 @@ public class TickerPredictionStatus {
 		return mic.get();
 	}
 
-	public void setMic(String mic) {
+	public void setMic(final String mic) {
 		this.mic.set(mic);
 	}
 
@@ -154,7 +171,7 @@ public class TickerPredictionStatus {
 		return tickerType.get();
 	}
 
-	public void setTickerType(String tickerType) {
+	public void setTickerType(final String tickerType) {
 		this.tickerType.set(tickerType);
 	}
 
@@ -166,7 +183,7 @@ public class TickerPredictionStatus {
 		return volume.get();
 	}
 
-	public void setVolume(long volume) {
+	public void setVolume(final long volume) {
 		this.volume.set(volume);
 	}
 
@@ -178,7 +195,7 @@ public class TickerPredictionStatus {
 		return bandwidth.get();
 	}
 
-	public void setBandwidth(double bandwidth) {
+	public void setBandwidth(final double bandwidth) {
 		this.bandwidth.set(bandwidth);
 	}
 
@@ -190,7 +207,7 @@ public class TickerPredictionStatus {
 		return prevBandwidth.get();
 	}
 
-	public void setPrevBandwidth(double prevBandwidth) {
+	public void setPrevBandwidth(final double prevBandwidth) {
 		this.prevBandwidth.set(prevBandwidth);
 	}
 
@@ -202,7 +219,7 @@ public class TickerPredictionStatus {
 		return lastUpdated.get();
 	}
 
-	public void setLastUpdated(String lastUpdated) {
+	public void setLastUpdated(final String lastUpdated) {
 		this.lastUpdated.set(lastUpdated);
 	}
 
@@ -210,10 +227,20 @@ public class TickerPredictionStatus {
 		return lastUpdated;
 	}
 
-	@Override
 	public String toString() {
-		return "TickerPredictionStatus{" + "ticker=" + ticker + ", predictedEndPriceChange="
-				+ predictedOneEndPriceChange + ", actualEndPriceChange="
-				+ actualEndPriceChange + ", marketDate=" + marketDate + '}';
+		StringJoiner printString = new StringJoiner(", ");
+		printString.add(getTicker())
+			.add(getMic())
+			.add("Actual:" + getActualEndPriceChange())
+			.add("PrevEndPrice:" + getPrevEndPrice())
+			.add("EndPrice:"+getCurrEndPrice())
+			.add("FutureHigh:"+getfHighChange())
+			.add("FutureLow:"+getfLowChange())
+			.add("Volume:"+getVolume())
+			.add("HighDay:"+getHighDay())
+			.add("Bandwidth:"+getBandwidth())
+			.add("PrevBandwidth:"+getPrevBandwidth());
+
+		return printString.toString();
 	}
 }

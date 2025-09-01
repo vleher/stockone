@@ -4,18 +4,17 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Logger;
-
 import com.lostsaloon.stockone.data.DailyTicker;
 import com.lostsaloon.stockone.utils.StockUtils;
-
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 public class TickerMetricsTest {
 
-	private static final Logger log = Logger.getLogger(TickerMetricsTest.class.getName());
+	private static final Logger log = LogManager.getLogger();
 
     @BeforeEach
 	void setUp() {

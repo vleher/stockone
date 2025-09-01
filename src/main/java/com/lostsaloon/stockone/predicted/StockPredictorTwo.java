@@ -1,24 +1,20 @@
 package com.lostsaloon.stockone.predicted;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.logging.Logger;
+
+import org.apache.commons.configuration2.ex.ConfigurationException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import com.dydabo.blackbox.BlackBox;
 import com.dydabo.blackbox.BlackBoxException;
-import com.lostsaloon.stockone.data.DailyTicker;
 import com.lostsaloon.stockone.data.PredictedTicker;
-
-import com.lostsaloon.stockone.data.TickerData;
-import com.lostsaloon.stockone.exception.StockApplicationException;
+import com.lostsaloon.stockone.exception.StockApplicationThrowable;
 import com.lostsaloon.stockone.utils.DatabaseUtils;
-import com.lostsaloon.stockone.utils.StockConstants;
 
-import org.apache.commons.configuration2.ex.ConfigurationException;
+public class StockPredictorTwo extends AbstractStockPredictor {
 
-public class StockPredictorTwo extends StockPredictorOne implements Runnable {
-
-	private static final Logger log = Logger.getLogger(StockPredictorTwo.class.getName());
+	private static final Logger log = LogManager.getLogger();
 
 	public StockPredictorTwo(final String tickerName, final Long marketDate) {
 		super(tickerName, marketDate);
@@ -26,63 +22,45 @@ public class StockPredictorTwo extends StockPredictorOne implements Runnable {
 
 	@Override
 	public void run() {
-		PredictedTicker predictedTicker = new PredictedTicker(tickerName, marketDate);
+		PredictedTicker predictedTicker = new PredictedTicker(tickerName, marketDate, PredictionName.TWO);
 		double predictedChange = 1.0;
 		try {
-			final List<DailyTicker> dailyTickerDataOne = getDailyTickerData(1, 7);
-			final TickerMetrics tickerMetrics = new TickerMetrics(tickerName, dailyTickerDataOne);
-			List<DailyTicker> dailyTickerDataTwo = getDailyTickerData(1, 5);
-			TickerMetrics tickerMetricsTwo = new TickerMetrics(tickerName,
-					dailyTickerDataTwo);
+			final TickerMetrics tmFive = new TickerMetrics(tickerName,
+					getPreviousDailyTickerData(1, 5));
+			final TickerMetrics tmTen = new TickerMetrics(tickerName,
+					getPreviousDailyTickerData(1, 10));
+			final TickerMetrics tmFifty = new TickerMetrics(tickerName,
+					getPreviousDailyTickerData(1, 50));
+			final TickerMetrics tmHundred = new TickerMetrics(tickerName,
+					getPreviousDailyTickerData(1, 100));
 
-			if ((tickerMetrics.getSimpleMovingAverage() > StockConstants.ENDPRICE_THRESHOLD)
-					&& Double.isFinite(tickerMetrics.getRateOfChange())) {
-				predictedChange *= 1 / (Math.abs(tickerMetrics.getSimpleMovingAverage() - tickerMetrics
-						.getWeightedMovingAverage()) + Math.abs(0.9 - tickerMetrics.getRateOfChange()));
+			if (tmFive.getLowPrice(1) > tmHundred.getSimpleMovingAverage()) {
+				predictedChange = predictedChange * 1.2;
 			}
 
-			if ((tickerMetrics.getSimpleMovingAverage() > StockConstants.ENDPRICE_THRESHOLD)) {
-				if (Double.isFinite(tickerMetrics.getEndPriceWeightedMomentum())) {
-					if (tickerMetrics.getEndPriceMomentum() < 0.6) {
-						predictedChange *= tickerMetrics.getEndPriceWeightedMomentum()
-								+ tickerMetrics.getHighPriceWeightedMomentum()
-						    + tickerMetrics
-										.getLowPriceWeightedMomentum()
-						    + tickerMetrics.getOpenPriceWeightedMomentum()
-						    + tickerMetrics.getVolumeWeightedMomentum();
-					}
-				}
-				if (Double.isFinite(tickerMetricsTwo.getRateOfChange())) {
-					predictedChange *= 1 / (1 + tickerMetricsTwo.getRateOfChange());
-				}
+			if (tmTen.getAdaptiveEMA() / tmFifty.getAdaptiveEMA() > 1.0) {
+				predictedChange = predictedChange * 1.2;
 			}
 
-			final BlackBox<TickerData> tickerDataBlackBox = DatabaseUtils.getDatabaseBlackBox();
-			final List<TickerData> tickerData = tickerDataBlackBox.fetch(new TickerData(tickerName));
-
-			if (!tickerData.isEmpty() && "Common Stock".equals(tickerData.get(0).getType())) {
-				predictedChange *= 1.20;
-			} else {
-				predictedChange *= 0.5;
+			if (tmFive.getAdaptiveEMA() / tmTen.getAdaptiveEMA() > 1.0) {
+				predictedChange = predictedChange * 1.2;
 			}
 
 			if (!Double.isFinite(predictedChange)) {
 				predictedChange = 1.0;
 			}
-			if (tickerMetrics.getAverageVolume() < StockConstants.VOLUME_THRESHOLD)
-				predictedChange = 1.0;
 
 			final BlackBox<PredictedTicker> predictedTickerDB = DatabaseUtils.getDatabaseBlackBox();
-			List<PredictedTicker> pTicker = predictedTickerDB.fetch(predictedTicker);
+			final List<PredictedTicker> pTicker = predictedTickerDB.fetch(predictedTicker);
+
 			if (!pTicker.isEmpty()) {
 				predictedTicker = pTicker.get(0);
 			}
-			predictedTicker.setPredictedTwoEndPriceChange(predictedChange);
+			log.debug("{} Prediction:{}", tickerName, predictedChange);
+			predictedTicker.setPredictedEndPriceChange(predictedChange);
 			predictedTickerDB.update(predictedTicker);
-			log.fine("Predicted Two data for " + tickerName + " on " + Instant.ofEpochMilli(marketDate) + " "
-					+ predictedChange);
-		} catch (StockApplicationException | ConfigurationException | BlackBoxException e) {
-			log.warning(e.getMessage());
+		} catch (StockApplicationThrowable | ConfigurationException | BlackBoxException e) {
+			log.warn(e.getMessage());
 		}
 	}
 }

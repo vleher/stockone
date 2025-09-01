@@ -21,7 +21,8 @@
                         <Button fx:id="refreshDashboard" alignment="CENTER_RIGHT" text="Refresh"/>
                     </ToolBar>
                     <ToolBar HBox.hgrow="NEVER">
-                        <Button fx:id="updateStockList" text="Update Stock List"/>
+					  <Button fx:id="runPrediction" text="Run Predictions"/>
+                      <Button fx:id="updateStockList" text="Update Stock List"/>
                     </ToolBar>
                 </HBox>
                 <Label fx:id="mainHeader" style="-fx-padding: 15" text=" "/>

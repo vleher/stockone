@@ -27,13 +27,13 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.logging.Logger;
-
 import com.lostsaloon.stockone.list.provider.FinnHub;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class FinnHubImpl implements FinnHub {
 
-	private static final Logger log = Logger.getLogger(FinnHubImpl.class.getName());
+	private static final Logger log = LogManager.getLogger();
 	private final String authKey;
 
 	public FinnHubImpl(String authKey) {
@@ -50,11 +50,11 @@ public class FinnHubImpl implements FinnHub {
 
 		// transform data
 		try {
-			log.finest("Query: " + uri);
+			log.debug("Query: {}", uri);
 			HttpResponse<String> httpResponse = httpClient.send(httpRequest, BodyHandlers.ofString());
 			return httpResponse.body();
 		} catch (InterruptedException | IOException e) {
-			log.warning("Error while fetching stock data for " + symbol);
+			log.warn("Error while fetching stock data for {}", symbol);
 		}
 		return null;
 	}
@@ -65,13 +65,13 @@ public class FinnHubImpl implements FinnHub {
 		URI uri = URI.create(String.format("https://finnhub.io/api/v1/stock/symbol?exchange=%s&mic=%s&token=%s", exchange, mic, authKey));
 		HttpRequest httpRequest = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build();
 		try {
-			log.finest("Query: " + uri);
+			log.debug("Query: {}", uri);
 			HttpResponse<String> httpResponse = httpClient.send(httpRequest, BodyHandlers.ofString());
 			String body = httpResponse.body();
 
 			return body;
 		} catch (IOException | InterruptedException e) {
-			log.warning(e.getMessage());
+			log.warn(e.getMessage());
 		}
 
 		return "[]";

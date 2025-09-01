@@ -1,17 +1,15 @@
 /*
- *  Copyright 2021 viswadas leher <vleher@gmail.com>.
+ * Copyright 2021 viswadas leher <vleher@gmail.com>.
  *
- *  Licensed under the Apache License, Version 2.0 (the "License");
- *  you may not use this file except in compliance with the License.
- *  You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
  *
- *       http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
- *  Unless required by applicable law or agreed to in writing, software
- *  distributed under the License is distributed on an "AS IS" BASIS,
- *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *  See the License for the specific language governing permissions and
- *  limitations under the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
  *
  */
 
@@ -22,15 +20,16 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
-
 import com.lostsaloon.stockone.data.DailyTicker;
 
-public class TickerMetrics {
-    private static final Logger log = Logger.getLogger(TickerMetrics.class.getName());
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
-    private String ticker;
+public class TickerMetrics {
+	private static final Logger log = LogManager.getLogger();
+
+	private String ticker;
 	private List<DailyTicker> dailyTickers;
 	private double simpleMovingAverage;
 	private double weightedMovingAverage;
@@ -39,6 +38,7 @@ public class TickerMetrics {
 	private double bandWidth;
 	private double endPriceMomentum;
 	private double endPriceWeightedMomentum;
+	private double highPriceMovingAverage;
 	private double highPriceMomentum;
 	private double highPriceWeightedMomentum;
 	private double openPriceMomentum;
@@ -51,27 +51,35 @@ public class TickerMetrics {
 	private double lowPriceMomentum;
 	private double lowPriceWeightedMomentum;
 	private double rateOfChange;
+	private double weightedRateOfChange;
 	private double relativeStrengthIndicator;
 	private int noOfBottoms;
-
 	private double priceFluctuation;
+	private double adaptiveEMA;
 
-    public TickerMetrics(String ticker, List<DailyTicker> dailyTickers) {
+	public double getAdaptiveEMA() {
+		return adaptiveEMA;
+	}
+
+	public void setAdaptiveEMA(double adaptiveEMA) {
+		this.adaptiveEMA = adaptiveEMA;
+	}
+
+	public TickerMetrics(final String ticker, final List<DailyTicker> dailyTickers) {
 		this.ticker = ticker;
-		this.dailyTickers = dailyTickers.stream()
-				.filter(dailyTicker -> ticker.equals(dailyTicker.getSymbol()))
+		this.dailyTickers = dailyTickers.stream().filter(dailyTicker -> ticker.equals(dailyTicker.getSymbol()))
 				.sorted(Comparator.comparingLong(DailyTicker::getMarketDate))
 				.collect(Collectors.toList());
-		// log.finest("" + dailyTickers);
+
 		calculateMetrics();
 	}
 
-    private void calculateMetrics() {
+	private void calculateMetrics() {
 		simpleMovingAverage = calculateSimpleMovingAverage();
 
-		OptionalDouble deviation = dailyTickers.stream().filter(dailyTicker -> dailyTicker.getEndPrice() != null)
+		final OptionalDouble deviation = dailyTickers.stream().filter(dailyTicker -> dailyTicker.getEndPrice() != null)
 				.mapToDouble(dailyTicker -> {
-					double v = dailyTicker.getEndPrice() - simpleMovingAverage;
+					final double v = dailyTicker.getEndPrice() - simpleMovingAverage;
 					return v * v;
 				}).average();
 		upperBand = simpleMovingAverage + (2 * Math.sqrt(deviation.orElse(0.0)));
@@ -79,15 +87,15 @@ public class TickerMetrics {
 
 		bandWidth = upperBand - lowerBand;
 
-		weightedMovingAverage = calculateWeightedAverage(
-				dailyTickers.stream().filter(dailyTicker -> dailyTicker.getEndPrice() != null)
-						.mapToDouble(DailyTicker::getEndPrice).boxed().collect(Collectors
-								.toList()));
+		weightedMovingAverage = calculateWeightedAverage(dailyTickers.stream()
+				.filter(dailyTicker -> dailyTicker.getEndPrice() != null)
+				.mapToDouble(DailyTicker::getEndPrice).boxed().collect(Collectors.toList()));
 
 		endPriceMomentum = calculateEndPriceMomentum();
 		endPriceWeightedMomentum = calculateEndPriceWeightedMomentum();
 		openPriceMomentum = calculateOpenPriceMomentum();
 		openPriceWeightedMomentum = calculateOpenPriceWeightedMomentum();
+		highPriceMovingAverage = calculateHighPriceMovingAverage();
 		highPriceMomentum = calculateHighPriceMomentum();
 		highPriceWeightedMomentum = calculateHighPriceWeightedMomentum();
 		lowPriceMomentum = calculateLowPriceMomentum();
@@ -98,20 +106,61 @@ public class TickerMetrics {
 		macd = calculateMACD();
 		atr = calculateATR();
 		rateOfChange = calculateRateOfChange();
+		weightedRateOfChange = calculateWeightedRateOfChange();
 		relativeStrengthIndicator = calculateRSI();
 		noOfBottoms = calculateNoOfBottoms();
 		priceFluctuation = calculatePriceFluctuation();
+		adaptiveEMA = calculateAdaptiveEMA();
 	}
 
-    private double calculateSimpleMovingAverage() {
-		OptionalDouble average = dailyTickers.stream()
-				.mapToDouble(value -> value.getEndPrice() == null ? 0.0 : value.getEndPrice()).average();
+	private double calculateAdaptiveEMA() {
+		if (dailyTickers.isEmpty()) {
+			return 0;
+		}
+		int size = dailyTickers.size();
+		double multiplierOne = 2.0 / (size + 1);
+
+		OptionalDouble highestHigh = dailyTickers.stream().filter(d -> d.getHighPrice() != null)
+				.mapToDouble(d -> d.getHighPrice()).max();
+		OptionalDouble lowestLow = dailyTickers.stream().filter(d -> d.getLowPrice() != null)
+				.mapToDouble(d -> d.getLowPrice()).min();
+
+		double denom = highestHigh.getAsDouble() - lowestLow.getAsDouble();
+
+		double aema = 0.0;
+
+		for (int i = 0; i < size; i++) {
+			double multiplierTwo = 1;
+			DailyTicker t = dailyTickers.get(i);
+			if (denom != 0) {
+				multiplierTwo = Math.abs(
+						(t.getEndPrice() - lowestLow.getAsDouble()) - (highestHigh.getAsDouble() - t.getEndPrice()))
+						/ denom;
+			}
+			double alpha = multiplierOne * (1 + multiplierTwo);
+			aema = aema + (alpha * (t.getStartPrice() - aema));
+		}
+		;
+		return aema;
+	}
+
+	private double calculateHighPriceMovingAverage() {
+		OptionalDouble average = dailyTickers.stream().filter(d -> d.getHighPrice() != null)
+				.mapToDouble(d -> d.getHighPrice()).average();
 		return average.orElse(0.0);
 	}
 
-    private double calculateWeightedAverage(List<Double> values) {
+	private double calculateSimpleMovingAverage() {
+		final OptionalDouble average = dailyTickers.stream()
+				.filter(value -> value.getEndPrice() != null)
+				.mapToDouble(value -> value.getEndPrice())
+				.average();
+		return average.orElse(0.0);
+	}
+
+	private double calculateWeightedAverage(final List<Double> values) {
 		double sum = 0.0;
-		int size = values.size();
+		final int size = values.size();
 		int count = 0;
 		for (int i = 0; i < size; i++) {
 			if (values.get(i) != null) {
@@ -119,16 +168,17 @@ public class TickerMetrics {
 				count += (i + 1);
 			}
 		}
-		return sum / count;
+		return count > 0 ? sum / count : 0.0;
 	}
 
-    private double calculateEndPriceMomentum() {
+	private double calculateEndPriceMomentum() {
 		if (dailyTickers.isEmpty()) {
 			return 0;
 		}
 		int count = 0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			if (dailyTickers.get(i - 1).getEndPrice() != null && dailyTickers.get(i).getEndPrice() != null) {
+			if (dailyTickers.get(i - 1).getEndPrice() != null
+					&& dailyTickers.get(i).getEndPrice() != null) {
 				if (dailyTickers.get(i - 1).getEndPrice() < dailyTickers.get(i).getEndPrice()) {
 					count++;
 				}
@@ -137,26 +187,28 @@ public class TickerMetrics {
 		return 1.0 * count / dailyTickers.size();
 	}
 
-    private double calculateEndPriceWeightedMomentum() {
+	private double calculateEndPriceWeightedMomentum() {
 		double sum = 0;
-		int size = dailyTickers.size();
+		final int size = dailyTickers.size();
 		for (int i = 1; i < size; i++) {
-			if (dailyTickers.get(i - 1).getEndPrice() != null && dailyTickers.get(i).getEndPrice() != null) {
+			if (dailyTickers.get(i - 1).getEndPrice() != null
+					&& dailyTickers.get(i).getEndPrice() != null) {
 				if (dailyTickers.get(i - 1).getEndPrice() < dailyTickers.get(i).getEndPrice()) {
-					sum += (i * 1.0) / size;
+					sum += (i * 1.0);
 				}
 			}
 		}
-		return sum;
+		return size > 0 ? sum / size : 1.0;
 	}
 
-    private double calculateOpenPriceMomentum() {
+	private double calculateOpenPriceMomentum() {
 		if (dailyTickers.isEmpty()) {
 			return 0;
 		}
 		int count = 0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			if (dailyTickers.get(i - 1).getStartPrice() != null && dailyTickers.get(i).getStartPrice() != null) {
+			if (dailyTickers.get(i - 1).getStartPrice() != null
+					&& dailyTickers.get(i).getStartPrice() != null) {
 				if (dailyTickers.get(i - 1).getStartPrice() < dailyTickers.get(i).getStartPrice()) {
 					count++;
 				}
@@ -165,26 +217,28 @@ public class TickerMetrics {
 		return 1.0 * count / dailyTickers.size();
 	}
 
-    private double calculateOpenPriceWeightedMomentum() {
+	private double calculateOpenPriceWeightedMomentum() {
 		double sum = 0;
-		int size = dailyTickers.size();
+		final int size = dailyTickers.size();
 		for (int i = 1; i < size; i++) {
-			if (dailyTickers.get(i - 1).getStartPrice() != null && dailyTickers.get(i).getStartPrice() != null) {
+			if (dailyTickers.get(i - 1).getStartPrice() != null
+					&& dailyTickers.get(i).getStartPrice() != null) {
 				if (dailyTickers.get(i - 1).getStartPrice() < dailyTickers.get(i).getStartPrice()) {
-					sum += (i * 1.0) / size;
+					sum += (i * 1.0);
 				}
 			}
 		}
-		return sum;
+		return size > 0 ? sum / size : 1.0;
 	}
 
-    private double calculateHighPriceMomentum() {
+	private double calculateHighPriceMomentum() {
 		if (dailyTickers.isEmpty()) {
 			return 0;
 		}
 		int count = 0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			if (dailyTickers.get(i - 1).getHighPrice() != null && dailyTickers.get(i).getHighPrice() != null) {
+			if (dailyTickers.get(i - 1).getHighPrice() != null
+					&& dailyTickers.get(i).getHighPrice() != null) {
 				if (dailyTickers.get(i - 1).getHighPrice() < dailyTickers.get(i).getHighPrice()) {
 					count++;
 				}
@@ -193,26 +247,28 @@ public class TickerMetrics {
 		return 1.0 * count / dailyTickers.size();
 	}
 
-    private double calculateHighPriceWeightedMomentum() {
+	private double calculateHighPriceWeightedMomentum() {
 		double sum = 0;
-		int size = dailyTickers.size();
+		final int size = dailyTickers.size();
 		for (int i = 1; i < size; i++) {
-			if (dailyTickers.get(i - 1).getHighPrice() != null && dailyTickers.get(i).getHighPrice() != null) {
+			if (dailyTickers.get(i - 1).getHighPrice() != null
+					&& dailyTickers.get(i).getHighPrice() != null) {
 				if (dailyTickers.get(i - 1).getHighPrice() < dailyTickers.get(i).getHighPrice()) {
-					sum += (i * 1.0) / size;
+					sum += (i * 1.0);
 				}
 			}
 		}
-		return sum;
+		return size > 0 ? sum / size : 1.0;
 	}
 
-    private double calculateLowPriceMomentum() {
+	private double calculateLowPriceMomentum() {
 		if (dailyTickers.isEmpty()) {
 			return 0;
 		}
 		int count = 0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			if (dailyTickers.get(i - 1).getLowPrice() != null && dailyTickers.get(i).getLowPrice() != null) {
+			if (dailyTickers.get(i - 1).getLowPrice() != null
+					&& dailyTickers.get(i).getLowPrice() != null) {
 				if (dailyTickers.get(i - 1).getLowPrice() < dailyTickers.get(i).getLowPrice()) {
 					count++;
 				}
@@ -223,15 +279,16 @@ public class TickerMetrics {
 
 	private double calculateLowPriceWeightedMomentum() {
 		double sum = 0;
-		int size = dailyTickers.size();
+		final int size = dailyTickers.size();
 		for (int i = 1; i < size; i++) {
-			if (dailyTickers.get(i - 1).getLowPrice() != null && dailyTickers.get(i).getLowPrice() != null) {
+			if (dailyTickers.get(i - 1).getLowPrice() != null
+					&& dailyTickers.get(i).getLowPrice() != null) {
 				if (dailyTickers.get(i - 1).getLowPrice() < dailyTickers.get(i).getLowPrice()) {
-					sum += (i * 1.0) / size;
+					sum += (i * 1.0);
 				}
 			}
 		}
-		return sum;
+		return size > 0 ? sum / size : 1.0;
 	}
 
 	private double calculateVolumeMomentum() {
@@ -240,37 +297,39 @@ public class TickerMetrics {
 		}
 		int count = 0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			if (dailyTickers.get(i - 1).getVolume() != null && dailyTickers.get(i).getVolume() != null) {
+			if (dailyTickers.get(i - 1).getVolume() != null
+					&& dailyTickers.get(i).getVolume() != null) {
 				if (dailyTickers.get(i - 1).getVolume() < dailyTickers.get(i).getVolume()) {
 					count++;
 				}
 			}
 		}
 		return 1.0 * count / dailyTickers.size();
-
 	}
 
 	private double calculateVolumeWeightedMomentum() {
 		double sum = 0;
-		int size = dailyTickers.size();
+		final int size = dailyTickers.size();
 		for (int i = 1; i < size; i++) {
-			if (dailyTickers.get(i - 1).getVolume() != null && dailyTickers.get(i).getVolume() != null) {
+			if (dailyTickers.get(i - 1).getVolume() != null
+					&& dailyTickers.get(i).getVolume() != null) {
 				if (dailyTickers.get(i - 1).getVolume() < dailyTickers.get(i).getVolume()) {
-					sum += (i * 1.0) / size;
+					sum += (i * 1.0);
 				}
 			}
 		}
-		return sum;
+		return size > 0 ? sum / size : 1.0;
 	}
 
 	private OptionalDouble calculateAverageVolume() {
-		return dailyTickers.stream().mapToDouble(value -> value.getVolume() == null ? 0.0 : value.getVolume())
+		return dailyTickers.stream()
+				.mapToDouble(value -> value.getVolume() == null ? 0.0 : value.getVolume())
 				.average();
 	}
 
 	private double calculateMACD() {
-		int n = dailyTickers.size() / 2;
-		int k = 2 / (n + 1);
+		final int n = dailyTickers.size() / 2;
+		final int k = 2 / (n + 1);
 		// ema = (calculateEMA() * (1 - k)) + (closePrice * k);
 		return 0;
 	}
@@ -278,14 +337,14 @@ public class TickerMetrics {
 	private double calculateATR() {
 		double sum = 0.0;
 		for (int i = 1; i < dailyTickers.size(); i++) {
-			DailyTicker dti = dailyTickers.get(i);
-			DailyTicker dti1 = dailyTickers.get(i - 1);
+			final DailyTicker dti = dailyTickers.get(i);
+			final DailyTicker dti1 = dailyTickers.get(i - 1);
 			if (dti.getEndPrice() != null && dti1.getEndPrice() != null) {
-				double hl = dti.getHighPrice() - dti.getLowPrice();
+				final double hl = dti.getHighPrice() - dti.getLowPrice();
 
-				double hc = Math.abs(dti.getHighPrice() - dti1.getEndPrice());
-				double lc = Math.abs(dti.getLowPrice() - dti1.getEndPrice());
-				double tr = Math.max(lc, Math.max(hl, hc));
+				final double hc = Math.abs(dti.getHighPrice() - dti1.getEndPrice());
+				final double lc = Math.abs(dti.getLowPrice() - dti1.getEndPrice());
+				final double tr = Math.max(lc, Math.max(hl, hc));
 				sum += tr;
 			}
 		}
@@ -299,8 +358,8 @@ public class TickerMetrics {
 		if (dailyTickers.isEmpty()) {
 			return 0.0;
 		}
-		Double firstEndPrice = dailyTickers.get(0).getEndPrice();
-		Double lastEndPrice = dailyTickers.get(dailyTickers.size() - 1).getEndPrice();
+		final Double firstEndPrice = dailyTickers.get(0).getEndPrice();
+		final Double lastEndPrice = dailyTickers.get(dailyTickers.size() - 1).getEndPrice();
 		if (firstEndPrice != null && lastEndPrice != null && Double.isFinite(firstEndPrice)
 				&& Double.isFinite(lastEndPrice)) {
 			return (lastEndPrice - firstEndPrice) / firstEndPrice;
@@ -308,31 +367,46 @@ public class TickerMetrics {
 		return 0.0;
 	}
 
+	private double calculateWeightedRateOfChange() {
+		if (dailyTickers.isEmpty()) {
+			return 0.0;
+		}
+
+		final Double firstEndPrice = dailyTickers.get(0).getEndPrice();
+		double totalRate = 0.0;
+		for (int i = 1; i < dailyTickers.size(); i++) {
+			final Double currEndPrice = dailyTickers.get(i).getEndPrice();
+			if (currEndPrice != null && firstEndPrice != null && Double.isFinite(firstEndPrice)
+					&& Double.isFinite(currEndPrice)) {
+				final double cRate = (currEndPrice - firstEndPrice) / firstEndPrice;
+				totalRate = cRate * i;
+			}
+		}
+		return totalRate / dailyTickers.size();
+	}
+
 	private double calculateRSI() {
 		if (dailyTickers.isEmpty()) {
 			return 0.0;
 		}
 
-		double averageUp = calculateSMMAUp();
+		final double averageUp = calculateSMMAUp();
 		double averageDown = calculateSMMADown();
 		if (averageDown - 0.0 < 0.00000001) {
 			averageDown = 100000000;
 		}
-		double rsi = 100.0 - (100 / (1 + (averageUp / averageDown)));
-		// log.finest("RSI for " + ticker + " is " + rsi + " Avg UP:" + averageUp + "
-		// Avg Down:" + averageDown);
-		return rsi;
+		return 100.0 - (100 / (1 + (averageUp / averageDown)));
 	}
 
 	private int calculateNoOfBottoms() {
-		LinkedList<DailyTicker> linkedList = new LinkedList<>(dailyTickers);
+		final LinkedList<DailyTicker> linkedList = new LinkedList<>(dailyTickers);
 		int bottom = 0;
 		for (int i = 1; i < linkedList.size() - 1; i++) {
-			if (linkedList.get(i - 1).getEndPrice() != null && linkedList.get(i).getEndPrice() != null
+			if (linkedList.get(i - 1).getEndPrice() != null
+					&& linkedList.get(i).getEndPrice() != null
 					&& linkedList.get(i + 1).getEndPrice() != null) {
 				if (linkedList.get(i - 1).getEndPrice() > linkedList.get(i).getEndPrice()
-						&& linkedList.get(i + 1).getEndPrice() > linkedList.get(i)
-								.getEndPrice()) {
+						&& linkedList.get(i + 1).getEndPrice() > linkedList.get(i).getEndPrice()) {
 					bottom++;
 				}
 			}
@@ -348,58 +422,42 @@ public class TickerMetrics {
 	}
 
 	private double calculateSMMAUp() {
-		double sum = dailyTickers.stream()
-				.filter(dailyTicker -> dailyTicker.getEndPrice() != null && dailyTicker.getStartPrice() != null)
+		final OptionalDouble average = dailyTickers.stream()
+				.filter(dailyTicker -> dailyTicker.getEndPrice() != null
+						&& dailyTicker.getStartPrice() != null)
 				.filter(dailyTicker -> dailyTicker.getEndPrice() > dailyTicker.getStartPrice())
-				.mapToDouble(value -> value.getEndPrice() - value.getStartPrice())
-				.sum();
-		return sum / dailyTickers.size();
+				.mapToDouble(value -> value.getEndPrice() - value.getStartPrice()).average();
+		return average.orElse(0.0);
 	}
 
 	private double calculateSMMADown() {
-		double sum = dailyTickers.stream()
-				.filter(dailyTicker -> dailyTicker.getEndPrice() != null && dailyTicker.getStartPrice() != null)
+		final OptionalDouble average = dailyTickers.stream()
+				.filter(dailyTicker -> dailyTicker.getEndPrice() != null
+						&& dailyTicker.getStartPrice() != null)
 				.filter(dailyTicker -> dailyTicker.getStartPrice() > dailyTicker.getEndPrice())
-				.mapToDouble(value -> value.getStartPrice() - value.getEndPrice())
-				.sum();
-		return sum / dailyTickers.size();
+				.mapToDouble(value -> value.getStartPrice() - value.getEndPrice()).average();
+		return average.orElse(0.0);
 	}
 
 	@Override
 	public String toString() {
-		return "TickerMetrics{" + "ticker='" + ticker + '\'' + ", simpleMovingAverage=" + simpleMovingAverage
-				+ ", weightedMovingAverage=" + weightedMovingAverage
-				+ ", upperBand=" + upperBand + ", lowerBand=" + lowerBand + ", bandWidth=" + bandWidth
-				+ ", endPriceMomentum=" + endPriceMomentum
-				+ ", endPriceWeightedMomentum=" + endPriceWeightedMomentum + ", highPriceMomentum=" + highPriceMomentum
-				+ ", highPriceWeightedMomentum="
-				+ highPriceWeightedMomentum + ", openPriceMomentum=" + openPriceMomentum
-				+ ", openPriceWeightedMomentum=" + openPriceWeightedMomentum + ", macd="
-				+ macd + ", atr=" + atr + ", volumeMomentum=" + volumeMomentum + ", volumeWeightedMomentum="
-				+ volumeWeightedMomentum + ", averageVolume="
-				+ averageVolume + ", lowPriceMomentum=" + lowPriceMomentum + ", lowPriceWeightedMomentum="
-				+ lowPriceWeightedMomentum + ", rateOfChange="
-				+ rateOfChange + ", relativeStrengthIndicator=" + relativeStrengthIndicator + ", noOfBottoms="
-				+ noOfBottoms + ", priceFluctuation="
-				+ priceFluctuation + ", OpenPrice=" + getOpenPrice(1) + ", EndPrice=" + getEndPrice(1) + '}';
+		return "atr=" + atr + ", averageVolume=" + averageVolume + ", bandWidth=" + bandWidth
+				+ ", endPriceMomentum=" + endPriceMomentum + ", endPriceWeightedMomentum="
+				+ endPriceWeightedMomentum + ", highPriceMomentum=" + highPriceMomentum
+				+ ", highPriceWeightedMomentum=" + highPriceWeightedMomentum + ", lowPriceMomentum="
+				+ lowPriceMomentum + ", lowPriceWeightedMomentum=" + lowPriceWeightedMomentum
+				+ ", lowerBand=" + lowerBand + ", macd=" + macd + ", noOfBottoms=" + noOfBottoms
+				+ ", openPriceMomentum=" + openPriceMomentum + ", openPriceWeightedMomentum="
+				+ openPriceWeightedMomentum + ", priceFluctuation=" + priceFluctuation
+				+ ", rateOfChange=" + rateOfChange + ", relativeStrengthIndicator="
+				+ relativeStrengthIndicator + ", simpleMovingAverage=" + simpleMovingAverage
+				+ ", ticker=" + ticker + ", upperBand=" + upperBand + ", volumeMomentum="
+				+ volumeMomentum + ", volumeWeightedMomentum=" + volumeWeightedMomentum
+				+ ", weightedMovingAverage=" + weightedMovingAverage;
 	}
 
-	public double getOpenPrice(int days) {
-		if (dailyTickers.size() > 0 && days > 0 && days <= dailyTickers.size()) {
-			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getStartPrice()).orElse(0.0);
-		}
-		return 0.0;
-	}
-
-	public Double getEndPrice(int days) {
-		if (dailyTickers.size() > 0 && days > 0 && days <= dailyTickers.size()) {
-			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getEndPrice()).orElse(0.0);
-		}
-		return 0.0;
-	}
-
-	public double getHighPriceWeightedMomentum() {
-		return highPriceWeightedMomentum;
+	public String asCSV() {
+		return atr + "," + averageVolume + "," + bandWidth;
 	}
 
 	public double getOpenPriceWeightedMomentum() {
@@ -426,13 +484,14 @@ public class TickerMetrics {
 		return ticker;
 	}
 
-	public void setTicker(String ticker) {
+	public void setTicker(final String ticker) {
 		this.ticker = ticker;
 	}
 
-	public Double getLowPrice(int days) {
+	public Double getLowPrice(final int days) {
 		if (dailyTickers.size() > 0 && days > 0 && days <= dailyTickers.size()) {
-			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getLowPrice()).orElse(0.0);
+			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getLowPrice())
+					.orElse(0.0);
 		}
 		return 0.0;
 	}
@@ -441,20 +500,26 @@ public class TickerMetrics {
 		return averageVolume;
 	}
 
-	public void setAverageVolume(double averageVolume) {
+	public void setAverageVolume(final double averageVolume) {
 		this.averageVolume = averageVolume;
 	}
 
-	private long getVolume(int days) {
+	public double getHighPriceMovingAverage() {
+		return highPriceMovingAverage;
+	}
+
+	private long getVolume(final int days) {
 		if (dailyTickers.size() > 0 && days > 0 && days <= dailyTickers.size()) {
-			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getVolume()).orElse(0L);
+			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getVolume())
+					.orElse(0L);
 		}
 		return 0L;
 	}
 
-	public Double getHighPrice(int days) {
+	public Double getHighPrice(final int days) {
 		if (dailyTickers.size() > 0 && days > 0 && days <= dailyTickers.size()) {
-			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getHighPrice()).orElse(0.0);
+			return Optional.ofNullable(dailyTickers.get(dailyTickers.size() - days).getHighPrice())
+					.orElse(0.0);
 		}
 		return 0.0;
 	}
@@ -463,7 +528,7 @@ public class TickerMetrics {
 		return atr;
 	}
 
-	public void setAtr(double atr) {
+	public void setAtr(final double atr) {
 		this.atr = atr;
 	}
 
@@ -471,7 +536,7 @@ public class TickerMetrics {
 		return bandWidth;
 	}
 
-	public void setBandWidth(double bandWidth) {
+	public void setBandWidth(final double bandWidth) {
 		this.bandWidth = bandWidth;
 	}
 
@@ -479,7 +544,7 @@ public class TickerMetrics {
 		return dailyTickers;
 	}
 
-	public void setDailyTickers(List<DailyTicker> dailyTickers) {
+	public void setDailyTickers(final List<DailyTicker> dailyTickers) {
 		this.dailyTickers = dailyTickers;
 	}
 
@@ -487,7 +552,7 @@ public class TickerMetrics {
 		return endPriceMomentum;
 	}
 
-	public void setEndPriceMomentum(double endPriceMomentum) {
+	public void setEndPriceMomentum(final double endPriceMomentum) {
 		this.endPriceMomentum = endPriceMomentum;
 	}
 
@@ -495,7 +560,7 @@ public class TickerMetrics {
 		return highPriceMomentum;
 	}
 
-	public void setHighPriceMomentum(double highPriceMomentum) {
+	public void setHighPriceMomentum(final double highPriceMomentum) {
 		this.highPriceMomentum = highPriceMomentum;
 	}
 
@@ -503,7 +568,7 @@ public class TickerMetrics {
 		return noOfBottoms;
 	}
 
-	public void setNoOfBottoms(int noOfBottoms) {
+	public void setNoOfBottoms(final int noOfBottoms) {
 		this.noOfBottoms = noOfBottoms;
 	}
 
@@ -511,7 +576,7 @@ public class TickerMetrics {
 		return lowPriceMomentum;
 	}
 
-	public void setLowPriceMomentum(double lowPriceMomentum) {
+	public void setLowPriceMomentum(final double lowPriceMomentum) {
 		this.lowPriceMomentum = lowPriceMomentum;
 	}
 
@@ -519,7 +584,7 @@ public class TickerMetrics {
 		return lowerBand;
 	}
 
-	public void setLowerBand(double lowerBand) {
+	public void setLowerBand(final double lowerBand) {
 		this.lowerBand = lowerBand;
 	}
 
@@ -527,7 +592,7 @@ public class TickerMetrics {
 		return macd;
 	}
 
-	public void setMacd(double macd) {
+	public void setMacd(final double macd) {
 		this.macd = macd;
 	}
 
@@ -535,7 +600,7 @@ public class TickerMetrics {
 		return openPriceMomentum;
 	}
 
-	public void setOpenPriceMomentum(double openPriceMomentum) {
+	public void setOpenPriceMomentum(final double openPriceMomentum) {
 		this.openPriceMomentum = openPriceMomentum;
 	}
 
@@ -543,7 +608,7 @@ public class TickerMetrics {
 		return rateOfChange;
 	}
 
-	public void setRateOfChange(double rateOfChange) {
+	public void setRateOfChange(final double rateOfChange) {
 		this.rateOfChange = rateOfChange;
 	}
 
@@ -551,7 +616,7 @@ public class TickerMetrics {
 		return relativeStrengthIndicator;
 	}
 
-	public void setRelativeStrengthIndicator(double relativeStrengthIndicator) {
+	public void setRelativeStrengthIndicator(final double relativeStrengthIndicator) {
 		this.relativeStrengthIndicator = relativeStrengthIndicator;
 	}
 
@@ -559,7 +624,7 @@ public class TickerMetrics {
 		return simpleMovingAverage;
 	}
 
-	public void setSimpleMovingAverage(double simpleMovingAverage) {
+	public void setSimpleMovingAverage(final double simpleMovingAverage) {
 		this.simpleMovingAverage = simpleMovingAverage;
 	}
 
@@ -567,7 +632,7 @@ public class TickerMetrics {
 		return upperBand;
 	}
 
-	public void setUpperBand(double upperBand) {
+	public void setUpperBand(final double upperBand) {
 		this.upperBand = upperBand;
 	}
 
@@ -575,7 +640,7 @@ public class TickerMetrics {
 		return volumeMomentum;
 	}
 
-	public void setVolumeMomentum(double volumeMomentum) {
+	public void setVolumeMomentum(final double volumeMomentum) {
 		this.volumeMomentum = volumeMomentum;
 	}
 
@@ -583,8 +648,44 @@ public class TickerMetrics {
 		return weightedMovingAverage;
 	}
 
-	public void setWeightedMovingAverage(double weightedMovingAverage) {
+	public void setWeightedMovingAverage(final double weightedMovingAverage) {
 		this.weightedMovingAverage = weightedMovingAverage;
+	}
+
+	public void setEndPriceWeightedMomentum(final double endPriceWeightedMomentum) {
+		this.endPriceWeightedMomentum = endPriceWeightedMomentum;
+	}
+
+	public double getHighPriceWeightedMomentum() {
+		return highPriceWeightedMomentum;
+	}
+
+	public void setHighPriceWeightedMomentum(final double highPriceWeightedMomentum) {
+		this.highPriceWeightedMomentum = highPriceWeightedMomentum;
+	}
+
+	public void setOpenPriceWeightedMomentum(final double openPriceWeightedMomentum) {
+		this.openPriceWeightedMomentum = openPriceWeightedMomentum;
+	}
+
+	public void setVolumeWeightedMomentum(final double volumeWeightedMomentum) {
+		this.volumeWeightedMomentum = volumeWeightedMomentum;
+	}
+
+	public void setLowPriceWeightedMomentum(final double lowPriceWeightedMomentum) {
+		this.lowPriceWeightedMomentum = lowPriceWeightedMomentum;
+	}
+
+	public void setPriceFluctuation(final double priceFluctuation) {
+		this.priceFluctuation = priceFluctuation;
+	}
+
+	public double getWeightedRateOfChange() {
+		return weightedRateOfChange;
+	}
+
+	public void setWeightedRateOfChange(final double weightedRateOfChange) {
+		this.weightedRateOfChange = weightedRateOfChange;
 	}
 
 }

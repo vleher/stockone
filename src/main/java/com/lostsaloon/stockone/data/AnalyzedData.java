@@ -14,6 +14,7 @@ public class AnalyzedData implements BlackBoxable {
 	private Double oneDayEndPriceChange;
 	private Double futureHigh;
 	private Double futureLow;
+	private Long futureHighDay;
 	private Double prevEndPrice;
 	private Double oneDayEndPrice;
 	private Double futureHighEndPrice;
@@ -89,6 +90,15 @@ public class AnalyzedData implements BlackBoxable {
 	public void setFutureLow(final Double futureLow) {
 		this.futureLow = futureLow;
 	}
+
+	public Long getFutureHighDay() {
+		return futureHighDay;
+	}
+
+	public void setFutureHighDay(Long futureHighDay) {
+		this.futureHighDay = futureHighDay;
+	}
+
 
 	@Override
 	public String toString() {

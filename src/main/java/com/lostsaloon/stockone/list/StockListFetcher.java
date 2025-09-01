@@ -5,23 +5,23 @@ import java.io.StringReader;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Logger;
-
 import com.dydabo.blackbox.BlackBoxException;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.stream.JsonReader;
 import com.lostsaloon.stockone.data.TickerData;
-import com.lostsaloon.stockone.exception.StockApplicationException;
+import com.lostsaloon.stockone.exception.StockApplicationThrowable;
 import com.lostsaloon.stockone.list.provider.FinnHub;
 import com.lostsaloon.stockone.list.provider.impl.FinnHubImpl;
 import com.lostsaloon.stockone.utils.DatabaseUtils;
 import com.lostsaloon.stockone.utils.StockUtils;
 import org.apache.commons.configuration2.ex.ConfigurationException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class StockListFetcher implements Runnable {
 
-	private static final Logger log = Logger.getLogger(StockListFetcher.class.getName());
+	private static final Logger log = LogManager.getLogger();
 
 	private final ScheduledExecutorService executor;
 
@@ -33,8 +33,9 @@ public class StockListFetcher implements Runnable {
 		log.info("Starting stock list fetcher");
 
 		int delay = 240;
+		int initialDelay = 240;
 		if (DatabaseUtils.getTickerList().isEmpty()) {
-			delay = 0;
+			initialDelay = 0;
 		}
 
 		executor.scheduleAtFixedRate(() -> {
@@ -43,17 +44,20 @@ public class StockListFetcher implements Runnable {
 				if (status) {
 					log.info("Successfully fetched and updated the stock ticker list");
 				} else {
-					log.warning("Failed to fetch the stock ticker list");
+					log.warn("Failed to fetch the stock ticker list");
 				}
-			} catch (ConfigurationException | StockApplicationException | BlackBoxException | IOException e) {
-				log.warning("Error updating stock ticker list: " + e);
+			} catch (ConfigurationException | StockApplicationThrowable | BlackBoxException
+					| IOException e) {
+				log.warn("Error updating stock ticker list: " + e);
 			}
-		}, delay, 240, TimeUnit.HOURS);
+		}, initialDelay, delay, TimeUnit.HOURS);
 
 	}
 
-	public boolean fetchAndStoreStockList(String exchange, String mic) throws ConfigurationException, StockApplicationException, BlackBoxException, IOException {
-		log.finest("fetch and store stock list");
+	public boolean fetchAndStoreStockList(String exchange, String mic)
+			throws ConfigurationException, StockApplicationThrowable, BlackBoxException,
+			IOException {
+		log.debug("fetch and store stock list");
 		FinnHub finnHub = new FinnHubImpl(StockUtils.getAppConfiguration().getString("finnhub.auth"));
 		String symbolListString = finnHub.getStockSymbolList(exchange, mic);
 		JsonReader symbolReader = new JsonReader(new StringReader(symbolListString));
@@ -69,12 +73,12 @@ public class StockListFetcher implements Runnable {
 				update &= DatabaseUtils.<TickerData>getDatabaseBlackBox().update(tickerData);
 				numberOfTickers++;
 			} catch (IllegalArgumentException e) {
-				log.warning(e.getMessage());
+				log.warn(e.getMessage());
 			}
 		}
 		symbolReader.endArray();
 
-		log.info("Fetched a list of " + numberOfTickers + " tickers for " + exchange + " and mic " + mic);
+		log.info("Fetched a list of {} tickers for {} and mic {}", numberOfTickers, exchange, mic);
 		return update;
 	}
 
@@ -83,8 +87,8 @@ public class StockListFetcher implements Runnable {
 		executor.submit(() -> {
 			try {
 				return fetchAndStoreStockList("US", "");
-			} catch (StockApplicationException e) {
-				log.warning(e.getMessage());
+			} catch (StockApplicationThrowable e) {
+				log.warn(e.getMessage());
 			}
 			return null;
 		});

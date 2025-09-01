@@ -4,13 +4,17 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import com.lostsaloon.stockone.analyzer.StockAnalyzer;
 import com.lostsaloon.stockone.utils.DatabaseUtils;
 import com.lostsaloon.stockone.utils.StockConstants;
 import com.lostsaloon.stockone.utils.StockUtils;
 
 public class StockPredictionManager {
+	private static final Logger log = LogManager.getLogger();
 
 	ScheduledExecutorService executor;
 
@@ -18,20 +22,21 @@ public class StockPredictionManager {
 		executor = Executors.newScheduledThreadPool(8);
 	}
 
-	public void start() {
-		executor.scheduleAtFixedRate(this::predictFutureDates, 5, 23, TimeUnit.MINUTES);
-	}
-
-	private void predictFutureDates() {
+	public void runPrediction() {
 		List<String> tickerList = DatabaseUtils.getTickerList();
-		LocalDate now = LocalDate.now();
-		now.datesUntil(now.plusDays(StockConstants.DAYS_TO_ADD_DASH)).forEach(localDate -> {
-			long marketDate = StockUtils.getInstantAtTimeUTC(localDate, StockUtils.END_OF_MARKET).toEpochMilli();
-			tickerList.forEach(s -> {
-				executor.submit(new StockPredictorOne(s, marketDate));
-				executor.submit(new StockPredictorTwo(s, marketDate));
-			});
+		final LocalDate now = LocalDate.now();
+		final LocalDate fromDate = now.minusDays(StockConstants.NO_OF_DAYS_DASH);
 
+		log.info("Running all predictions from [{}] for {} tickers", fromDate, tickerList.size());
+
+		tickerList.forEach(tickerName -> {
+			fromDate.datesUntil(now.plusDays(StockConstants.DAYS_TO_ADD_DASH))
+					.forEach(localDate -> {
+						final Long marketDate = StockUtils.getInstantAtTimeUTC(localDate, StockUtils.END_OF_MARKET)
+								.toEpochMilli();
+						final StockAnalyzer stockAnalyzer = new StockAnalyzer(tickerName, marketDate);
+						executor.submit(stockAnalyzer);
+					});
 		});
 	}
 

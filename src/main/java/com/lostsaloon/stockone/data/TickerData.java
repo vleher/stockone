@@ -38,6 +38,7 @@ public class TickerData implements BlackBoxable {
 	}
 
 	public TickerData() {
+
 	}
 
 	@Override
@@ -111,7 +112,8 @@ public class TickerData implements BlackBoxable {
 
 	@Override
 	public String toString() {
-		return "TickerData{" + "currency=" + currency + ", description='" + description + '\'' + ", displaySymbol='" + displaySymbol + '\'' + ", figi='" + figi
+		return "TickerData{" + "currency=" + currency + ", description='" + description + '\'' + ", displaySymbol='"
+				+ displaySymbol + '\'' + ", figi='" + figi
 				+ '\'' + ", mic='" + mic + '\'' + ", symbol='" + symbol + '\'' + ", type='" + type + '\'' + '}';
 	}
 }

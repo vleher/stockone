@@ -16,13 +16,7 @@
   -->
 
 <configuration>
-  <alphavantage>
-    <auth>APESDDRXIJG92CMM</auth>
-  </alphavantage>
   <daterange>365</daterange>
-  <finnhub>
-    <auth>bvo0u4748v6pasoea57g</auth>
-  </finnhub>
   <hbase>
     <zookeeper>
       <property>
@@ -31,9 +25,6 @@
       <quorum>localhost</quorum>
     </zookeeper>
   </hbase>
-  <quandl>
-    <auth>jfMHbC7YuapyUfVxMGhc</auth>
-  </quandl>
   <redis>
     <database>0</database>
     <host>localhost</host>
